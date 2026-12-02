@@ -1,6 +1,6 @@
 // オフラインでも開けるようにするための仕組み。
 // ネットにつながっているときは常に最新版を取りに行き、つながらないときは保存しておいた版を使う。
-const CACHE = 'uriage-v1';
+const CACHE = 'uriage-v2';
 const ASSETS = [
   './',
   './index.html',

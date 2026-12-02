@@ -179,10 +179,16 @@
 
   /* ---- 印刷・PDF ---- */
   @page { size: A4 landscape; margin: 10mm; }
+  #print { display: none; }
   @media print {
     body { background: #fff; font-size: 10pt; }
-    .bubbles, .vtabs, .noprint, .foot, #install, #banner, .importbox, .nav { display: none !important; }
-    .panel, .card { box-shadow: none; backdrop-filter: none; border: 1px solid #ccc; break-inside: avoid; }
+    .app, .bubbles, #toast { display: none !important; }
+    #print { display: block; }
+    #print .ppage { break-before: page; }
+    #print .ppage:first-child { break-before: auto; }
+    .noprint, .nav, .tip { display: none !important; }
+    .panel, .card { box-shadow: none; backdrop-filter: none; border: 1px solid #ccc; }
+    .card, .chart { break-inside: avoid; }
     .roster tr { break-inside: avoid; }
     .wrap { max-width: none; padding: 0; }
     th, td { padding: 4px 6px; }
@@ -276,10 +282,11 @@
   </section>
 </div>
 </div>
+<div id="print"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
-const APP_VERSION = '1.0';
+const APP_VERSION = '1.1';
 const KEY = 'uriage-kantan';
 // hacomonoの店舗ID → 事業
 const ST = { 1: 'GUNA', 2: 'レンタル', 3: 'スクール', 5: 'EBC' };
@@ -441,7 +448,25 @@ function bookmarkBox() {
       <li>ブックマークの「売上に送る」を押して、何月分かを入れる</li>
       <li>1〜2分待つと、この画面が開いて、その月の売上が入る（同じ月をもう一度送ると、置きかわる）</li>
     </ol>
-    hacomonoのデータは読むだけで、何も変えません。名前や金額は、この端末の中だけに保存します。</div>`;
+    hacomonoのデータは読むだけで、何も変えません。名前や金額は、この端末の中だけに保存します。
+    <details class="more" style="padding:6px 0 0"><summary>スマホで取り込むとき</summary>
+      <p style="margin:4px 0">いちばんかんたんなのは、パソコンで取り込んでから、いちばん下の「設定・データ」→「ほかの端末へデータを送る（リンク）」でスマホに送る方法です。スマホだけで取り込むときは、最初に1回だけ、次のようにブックマークを作ります。</p>
+      <div class="bmrow"><button class="btn small primary" data-act="copy-bm">ブックマークの中身をコピー</button><span>← スマホでこのアプリを開いて押す</span></div>
+      <b>iPhone（Safari）</b>
+      <ol>
+        <li>このページをSafariで開き、上の「ブックマークの中身をコピー」を押す</li>
+        <li>共有ボタン →「ブックマークを追加」→ 名前を「売上に送る」にして保存</li>
+        <li>ブックマーク一覧 →「編集」→「売上に送る」を開き、アドレスを全部消して、貼り付けて保存</li>
+        <li>Safariでhacomonoの管理サイトを開き、ブックマーク一覧から「売上に送る」を押す</li>
+      </ol>
+      iPhoneは、ホーム画面に入れたアプリとSafariとで、データが別々になります。スマホで取り込んだ売上は、Safariで見てください。
+      <b style="display:block;margin-top:8px">Android（Chrome）</b>
+      <ol>
+        <li>このページをChromeで開き、上の「ブックマークの中身をコピー」を押す</li>
+        <li>☆ でブックマークに追加 → 編集で、名前を「売上に送る」、URLを全部消して貼り付ける</li>
+        <li>hacomonoの管理サイトを開き、アドレス欄に「売上に送る」と打って、出てきたブックマーク（☆）を押す</li>
+      </ol>
+    </details></div>`;
 }
 function monthBar(c) {
   const ks = monthKeys(), i = ks.indexOf(ym);
@@ -495,7 +520,7 @@ function renderSum() {
     ${chartPanel()}
     <div class="actions noprint">
       <button class="btn" data-view="roster">事業ごとの名簿を見る</button>
-      <button class="btn" data-act="print">印刷・PDF</button>
+      <button class="btn primary" data-act="print">${mLabel(ym)}の売上をPDFにする（全部まとめて1つ）</button>
     </div>
     <details class="importbox noprint"><summary>hacomonoから取り込む（ブックマーク）</summary>${bookmarkBox()}</details>`;
 }
@@ -566,7 +591,7 @@ function renderRoster() {
     </div>
     <div class="actions noprint">
       <button class="btn" data-act="csv-roster">${ml}の名簿をExcel用に書き出す（CSV・全事業）</button>
-      <button class="btn" data-act="print">印刷・PDF</button>
+      <button class="btn primary" data-act="print">${ml}の売上をPDFにする（全部まとめて1つ）</button>
     </div>`;
 }
 
@@ -903,6 +928,37 @@ function csvMonths() {
   download('売上_月ごと.csv', csvText(rows), 'text/csv');
 }
 
+// ---- PDF：その月のまとめ・4事業の名簿・お金の予定を、1つのPDFにする ----
+// 画面と同じ作りの表を順に並べて印刷する（「PDFに保存」を選ぶと、1つのファイルになる）
+function printAll() {
+  if (!ym) { alert('まだデータがありません。'); return; }
+  const keep = { view, rosterStore }, parts = [];
+  const grab = () => {
+    const v = document.getElementById('view').cloneNode(true);
+    v.querySelectorAll('.noprint, .importbox, .tip, .nav').forEach(e => e.remove());
+    v.querySelectorAll('details').forEach(d => d.setAttribute('open', ''));
+    v.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+    return `<section class="ppage">${v.innerHTML}</section>`;
+  };
+  try {
+    view = 'sum'; renderSum(); parts.push(grab());
+    compute(state.months[ym]).stores.forEach(s => { rosterStore = s; renderRoster(); parts.push(grab()); });
+    renderMoney(); parts.push(grab());
+  } finally { view = keep.view; rosterStore = keep.rosterStore; render(); }
+  document.getElementById('print').innerHTML = parts.join('');
+  const old = document.title;
+  document.title = `${ymLabel(ym)}_売上`; // 保存するPDFのファイル名になる
+  const restore = () => { document.title = old; document.getElementById('print').innerHTML = ''; window.removeEventListener('afterprint', restore); };
+  window.addEventListener('afterprint', restore);
+  setTimeout(() => window.print(), 50);
+}
+// スマホ用：ブックマークの中身（javascript:…）をコピーする
+async function copyBookmark() {
+  const code = bmHref();
+  try { await navigator.clipboard.writeText(code); alert('ブックマークの中身をコピーしました。\n\n下の手順で、ブックマークのアドレスに貼り付けてください。'); }
+  catch (e) { prompt('これを全部コピーして、ブックマークのアドレスに貼り付けてください', code); }
+}
+
 let toastTimer;
 function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 4000); }
 
@@ -936,7 +992,8 @@ document.addEventListener('click', async e => {
     case 'bm':
       alert('「売上に送る」は、ここでは押さずに、ブックマークバーへドラッグして入れてください。\n\nそのあと、hacomonoの管理サイトを開いて、ブックマークの「売上に送る」を押すと、その月の売上がこの画面に入ります。\n\n※パソコンのChrome向けです。ブックマークバーが出ていないときは Ctrl＋Shift＋B を押してください。');
       break;
-    case 'print': window.print(); break;
+    case 'print': printAll(); break;
+    case 'copy-bm': copyBookmark(); break;
     case 'csv-roster': csvRoster(); break;
     case 'csv-months': csvMonths(); break;
     case 'send': sendLink(); break;
