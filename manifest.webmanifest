@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "売上かんたん確認",
+  "short_name": "月売上",
+  "description": "hacomonoの売上を、スクール・GUNA・レンタル・EBCごとに毎月確認して保存します。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e6cfcf",
+  "theme_color": "#e6cfcf",
+  "icons": [
+    { "src": "icons/bunny-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/bunny-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/bunny-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
